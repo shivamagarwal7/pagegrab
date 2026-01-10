@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PageGrab Settings</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="settings-container">
+    <header class="settings-header">
+      <div class="logo">
+        <span class="logo-icon">P</span>
+        <span class="logo-text">PageGrab Settings</span>
+      </div>
+    </header>
+
+    <main class="settings-main">
+      <!-- General Settings -->
+      <section class="settings-section">
+        <h2>General</h2>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="default-format">Default Export Format</label>
+            <p>Choose the default format for saving screenshots</p>
+          </div>
+          <select id="default-format">
+            <option value="png">PNG (Lossless)</option>
+            <option value="jpeg">JPEG (Smaller)</option>
+            <option value="pdf">PDF (Document)</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="jpeg-quality">JPEG Quality</label>
+            <p>Quality level for JPEG exports (higher = larger file)</p>
+          </div>
+          <div class="range-control">
+            <input type="range" id="jpeg-quality" min="50" max="100" value="90">
+            <span id="jpeg-quality-value">90%</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="auto-save-history">Auto-save to History</label>
+            <p>Automatically save screenshots to history</p>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="auto-save-history" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Capture Settings -->
+      <section class="settings-section">
+        <h2>Capture</h2>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="capture-delay">Capture Delay</label>
+            <p>Wait before capturing (useful for dropdowns)</p>
+          </div>
+          <select id="capture-delay">
+            <option value="0">No delay</option>
+            <option value="1000">1 second</option>
+            <option value="2000">2 seconds</option>
+            <option value="3000">3 seconds</option>
+            <option value="5000">5 seconds</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="scroll-delay">Scroll Delay (Full Page)</label>
+            <p>Time between captures (Chrome limits to 2/sec, min 500ms)</p>
+          </div>
+          <select id="scroll-delay">
+            <option value="500" selected>Fast (500ms)</option>
+            <option value="750">Normal (750ms)</option>
+            <option value="1000">Slow (1 sec)</option>
+            <option value="1500">Very Slow (1.5 sec)</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="hide-fixed">Hide Fixed Elements</label>
+            <p>Hide sticky headers/footers during full page capture</p>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="hide-fixed" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Cloud Settings -->
+      <section class="settings-section">
+        <h2>Cloud (Google Drive)</h2>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label>Connected Account</label>
+            <p id="cloud-account">Not connected</p>
+          </div>
+          <button class="btn btn-secondary" id="btn-connect-drive">Connect</button>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="drive-folder">Default Upload Folder</label>
+            <p>Where to save uploaded screenshots</p>
+          </div>
+          <select id="drive-folder" disabled>
+            <option value="">Root folder</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="auto-copy-link">Auto-copy Share Link</label>
+            <p>Copy link to clipboard after upload</p>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="auto-copy-link" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Storage -->
+      <section class="settings-section">
+        <h2>Storage</h2>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label>Storage Usage</label>
+            <p><span id="storage-used">0 MB</span> of <span id="storage-limit">500 MB</span> used</p>
+          </div>
+          <div class="storage-bar">
+            <div class="storage-fill" id="storage-fill"></div>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="max-history">Maximum History Size</label>
+            <p>Auto-delete oldest when limit is reached</p>
+          </div>
+          <select id="max-history">
+            <option value="100">100 MB</option>
+            <option value="250">250 MB</option>
+            <option value="500" selected>500 MB</option>
+            <option value="1000">1 GB</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label>Clear History</label>
+            <p>Delete all saved screenshots</p>
+          </div>
+          <button class="btn btn-danger" id="btn-clear-history">Clear All</button>
+        </div>
+      </section>
+
+      <!-- About -->
+      <section class="settings-section">
+        <h2>About</h2>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label>Version</label>
+            <p>PageGrab v1.0.0</p>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label>Keyboard Shortcuts</label>
+            <p>
+              <kbd>Alt+Shift+F</kbd> Full page capture<br>
+              <kbd>Alt+Shift+V</kbd> Visible area capture<br>
+              <kbd>Alt+Shift+S</kbd> Region selection
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="settings-footer">
+      <button class="btn btn-secondary" id="btn-reset">Reset to Defaults</button>
+      <button class="btn btn-primary" id="btn-save">Save Settings</button>
+    </footer>
+  </div>
+
+  <script src="settings.js" type="module"></script>
+</body>
+</html>

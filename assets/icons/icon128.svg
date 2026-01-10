@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="pageGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="128" height="128" rx="28" fill="url(#bgGrad)"/>
+
+  <!-- Page/Document -->
+  <rect x="32" y="24" width="64" height="80" rx="6" fill="url(#pageGrad)" opacity="0.95"/>
+
+  <!-- Page fold corner -->
+  <path d="M82 24 L96 24 L96 38 L82 38 Z" fill="#e2e8f0"/>
+  <path d="M82 24 L82 38 L96 38 Z" fill="#cbd5e1"/>
+
+  <!-- Content lines on page -->
+  <rect x="40" y="46" width="32" height="4" rx="2" fill="#94a3b8"/>
+  <rect x="40" y="56" width="48" height="4" rx="2" fill="#94a3b8"/>
+  <rect x="40" y="66" width="40" height="4" rx="2" fill="#94a3b8"/>
+  <rect x="40" y="76" width="44" height="4" rx="2" fill="#94a3b8"/>
+  <rect x="40" y="86" width="28" height="4" rx="2" fill="#94a3b8"/>
+
+  <!-- Capture viewfinder corners -->
+  <g stroke="#fbbf24" stroke-width="4" stroke-linecap="round" fill="none">
+    <!-- Top-left corner -->
+    <path d="M20 40 L20 20 L40 20"/>
+    <!-- Top-right corner -->
+    <path d="M108 20 L108 40"/>
+    <path d="M88 20 L108 20"/>
+    <!-- Bottom-left corner -->
+    <path d="M20 88 L20 108 L40 108"/>
+    <!-- Bottom-right corner -->
+    <path d="M108 108 L108 88"/>
+    <path d="M108 108 L88 108"/>
+  </g>
+</svg>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Generate PageGrab Icons</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; background: #1a1a2e; color: #eee; }
+    .icon-container { display: flex; gap: 20px; flex-wrap: wrap; margin: 20px 0; }
+    .icon-item { text-align: center; }
+    canvas { border: 1px solid #333; background: transparent; }
+    button { padding: 10px 20px; background: #e94560; color: white; border: none; border-radius: 6px; cursor: pointer; margin: 10px 5px; }
+    a { color: #e94560; }
+  </style>
+</head>
+<body>
+  <h1>PageGrab Icon Generator</h1>
+  <p>Click the buttons below to download the PNG icons for the extension.</p>
+
+  <div class="icon-container">
+    <div class="icon-item">
+      <canvas id="icon16" width="16" height="16"></canvas>
+      <p>16x16</p>
+      <button onclick="download('icon16')">Download</button>
+    </div>
+    <div class="icon-item">
+      <canvas id="icon32" width="32" height="32"></canvas>
+      <p>32x32</p>
+      <button onclick="download('icon32')">Download</button>
+    </div>
+    <div class="icon-item">
+      <canvas id="icon48" width="48" height="48"></canvas>
+      <p>48x48</p>
+      <button onclick="download('icon48')">Download</button>
+    </div>
+    <div class="icon-item">
+      <canvas id="icon128" width="128" height="128"></canvas>
+      <p>128x128</p>
+      <button onclick="download('icon128')">Download</button>
+    </div>
+  </div>
+
+  <button onclick="downloadAll()">Download All Icons</button>
+
+  <h2>Instructions</h2>
+  <ol>
+    <li>Open this file in your browser</li>
+    <li>Click "Download All Icons" or download individually</li>
+    <li>Move the downloaded PNG files to <code>assets/icons/</code></li>
+  </ol>
+
+  <script>
+    const sizes = [16, 32, 48, 128];
+
+    function drawIcon(size) {
+      const canvas = document.getElementById('icon' + size);
+      const ctx = canvas.getContext('2d');
+
+      // Create gradient
+      const gradient = ctx.createLinearGradient(0, 0, size, size);
+      gradient.addColorStop(0, '#e94560');
+      gradient.addColorStop(1, '#ff6b6b');
+
+      // Draw rounded rectangle
+      const radius = size * 0.1875; // 3/16 of size
+      ctx.beginPath();
+      ctx.moveTo(radius, 0);
+      ctx.lineTo(size - radius, 0);
+      ctx.quadraticCurveTo(size, 0, size, radius);
+      ctx.lineTo(size, size - radius);
+      ctx.quadraticCurveTo(size, size, size - radius, size);
+      ctx.lineTo(radius, size);
+      ctx.quadraticCurveTo(0, size, 0, size - radius);
+      ctx.lineTo(0, radius);
+      ctx.quadraticCurveTo(0, 0, radius, 0);
+      ctx.closePath();
+      ctx.fillStyle = gradient;
+      ctx.fill();
+
+      // Draw "P" letter
+      ctx.fillStyle = 'white';
+      ctx.font = `bold ${size * 0.5625}px Arial`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('P', size / 2, size / 2 + size * 0.05);
+    }
+
+    function download(id) {
+      const canvas = document.getElementById(id);
+      const link = document.createElement('a');
+      link.download = id + '.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function downloadAll() {
+      sizes.forEach(size => {
+        setTimeout(() => download('icon' + size), size * 10);
+      });
+    }
+
+    // Draw all icons on load
+    sizes.forEach(drawIcon);
+  </script>
+</body>
+</html>
