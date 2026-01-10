@@ -31,6 +31,8 @@ global.chrome = {
     onInstalled: {
       addListener: jest.fn()
     },
+    // Mock getContexts for offscreen document detection
+    getContexts: jest.fn().mockResolvedValue([]),
     lastError: null
   },
   tabs: {
@@ -70,7 +72,24 @@ global.chrome = {
   },
   offscreen: {
     createDocument: jest.fn().mockResolvedValue(undefined),
-    closeDocument: jest.fn().mockResolvedValue(undefined)
+    closeDocument: jest.fn().mockResolvedValue(undefined),
+    Reason: {
+      BLOBS: 'BLOBS',
+      AUDIO_PLAYBACK: 'AUDIO_PLAYBACK',
+      DOM_SCRAPING: 'DOM_SCRAPING'
+    }
+  }
+};
+
+// Helper to simulate existing offscreen document
+global.mockOffscreenDocumentExists = (exists = true) => {
+  if (exists) {
+    chrome.runtime.getContexts.mockResolvedValue([{
+      contextType: 'OFFSCREEN_DOCUMENT',
+      documentUrl: 'chrome-extension://test-extension-id/background/offscreen.html'
+    }]);
+  } else {
+    chrome.runtime.getContexts.mockResolvedValue([]);
   }
 };
 
