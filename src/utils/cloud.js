@@ -1,4 +1,4 @@
-// PageGrab Cloud Manager - Google Drive integration
+// PageGrabb Cloud Manager - Google Drive integration
 
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -173,10 +173,43 @@ export class CloudManager {
     return response.json();
   }
 
+  async getOrCreateAppFolder() {
+    await this.ensureAuthenticated();
+
+    // Use unique folder name to avoid collision with user-created folders
+    // Note: With drive.file scope, app can only see folders it created
+    const folderName = 'PageGrabb Screenshots';
+
+    // Search for existing folder created by this app
+    const query = `name='${folderName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+    const response = await fetch(
+      `${DRIVE_API_BASE}/files?q=${encodeURIComponent(query)}&fields=files(id,name)&spaces=drive`,
+      {
+        headers: {
+          'Authorization': `Bearer ${this.accessToken}`
+        }
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error('Failed to search for app folder');
+    }
+
+    const data = await response.json();
+
+    // Return existing folder or create new one
+    if (data.files && data.files.length > 0) {
+      return data.files[0];
+    }
+
+    return this.createFolder(folderName);
+  }
+
   async getUserInfo() {
     await this.ensureAuthenticated();
 
-    const response = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+    // Use Drive API about endpoint (works with drive.file scope)
+    const response = await fetch(`${DRIVE_API_BASE}/about?fields=user(displayName,emailAddress,photoLink)`, {
       headers: {
         'Authorization': `Bearer ${this.accessToken}`
       }
@@ -186,7 +219,13 @@ export class CloudManager {
       throw new Error('Failed to get user info');
     }
 
-    return response.json();
+    const data = await response.json();
+    // Return in same format as userinfo API for compatibility
+    return {
+      email: data.user.emailAddress,
+      name: data.user.displayName,
+      picture: data.user.photoLink
+    };
   }
 
   async getStorageQuota() {

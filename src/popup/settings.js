@@ -1,7 +1,8 @@
-// PageGrab Settings Page
+// PageGrabb Settings Page
 
 import { StorageManager } from '../utils/storage.js';
 import { CloudManager } from '../utils/cloud.js';
+import { ThemeManager } from '../utils/theme.js';
 
 class SettingsController {
   constructor() {
@@ -13,10 +14,82 @@ class SettingsController {
   }
 
   async init() {
-    await this.loadSettings();
-    await this.updateStorageInfo();
+    try {
+      await this.loadSettings();
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+    }
+
+    try {
+      await this.initTheme();
+    } catch (error) {
+      console.error('Failed to init theme:', error);
+    }
+
+    // Bind events first so UI is interactive even if storage fails
     this.bindEvents();
     this.updateUI();
+    this.updateKeymap();
+
+    try {
+      await this.updateStorageInfo();
+    } catch (error) {
+      console.error('Failed to update storage info:', error);
+    }
+
+    // Check if already connected to Google Drive
+    try {
+      await this.checkDriveConnection();
+    } catch (error) {
+      console.error('Failed to check Drive connection:', error);
+    }
+  }
+
+  async checkDriveConnection() {
+    try {
+      // Try to get auth token without user interaction
+      const token = await new Promise((resolve, reject) => {
+        chrome.identity.getAuthToken({ interactive: false }, (token) => {
+          if (chrome.runtime.lastError || !token) {
+            resolve(null);
+          } else {
+            resolve(token);
+          }
+        });
+      });
+
+      if (token) {
+        // User is connected, update UI
+        this.cloudManager.accessToken = token;
+        const userInfo = await this.cloudManager.getUserInfo();
+        document.getElementById('cloud-account').textContent = userInfo.email;
+        document.getElementById('btn-connect-drive').textContent = 'Disconnect';
+        document.getElementById('drive-folder-info').style.display = 'flex';
+      }
+    } catch (error) {
+      // Not connected or error - leave as default
+      console.log('Not connected to Drive:', error.message);
+    }
+  }
+
+  async initTheme() {
+    const preference = await ThemeManager.init();
+    this.updateThemeButtons(preference);
+  }
+
+  updateThemeButtons(preference) {
+    document.querySelectorAll('.theme-option').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.theme === preference);
+    });
+  }
+
+  async setTheme(preference) {
+    try {
+      await ThemeManager.setPreference(preference);
+    } catch (error) {
+      console.error('Failed to set theme:', error);
+    }
+    this.updateThemeButtons(preference);
   }
 
   async loadSettings() {
@@ -27,9 +100,8 @@ class SettingsController {
       captureDelay: 0,
       scrollDelay: 500,
       hideFixed: true,
-      driveFolder: '',
       autoCopyLink: true,
-      maxHistory: 500
+      maxHistory: 100
     };
 
     const result = await chrome.storage.local.get('settings');
@@ -42,6 +114,13 @@ class SettingsController {
   }
 
   bindEvents() {
+    // Theme options
+    document.querySelectorAll('.theme-option').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.setTheme(btn.dataset.theme);
+      });
+    });
+
     // Format
     document.getElementById('default-format').addEventListener('change', (e) => {
       this.settings.defaultFormat = e.target.value;
@@ -74,9 +153,9 @@ class SettingsController {
       this.settings.hideFixed = e.target.checked;
     });
 
-    // Google Drive connect
+    // Google Drive connect/disconnect
     document.getElementById('btn-connect-drive').addEventListener('click', () => {
-      this.connectDrive();
+      this.toggleDriveConnection();
     });
 
     // Auto-copy link
@@ -84,9 +163,10 @@ class SettingsController {
       this.settings.autoCopyLink = e.target.checked;
     });
 
-    // Max history
+    // Max history - update display immediately when changed
     document.getElementById('max-history').addEventListener('change', (e) => {
       this.settings.maxHistory = parseInt(e.target.value);
+      this.updateStorageInfo();
     });
 
     // Clear history
@@ -117,6 +197,34 @@ class SettingsController {
     document.getElementById('max-history').value = this.settings.maxHistory;
   }
 
+  updateKeymap() {
+    const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0 ||
+                  navigator.userAgent.toUpperCase().indexOf('MAC') >= 0;
+
+    if (isMac) {
+      // Mac: Use symbols ⌥ (Option) and ⇧ (Shift)
+      document.getElementById('key-fullpage').textContent = '⌥⇧F';
+      document.getElementById('key-visible').textContent = '⌥⇧V';
+      document.getElementById('key-region').textContent = '⌥⇧S';
+    } else {
+      // Windows/Linux: Use text labels
+      document.getElementById('key-fullpage').textContent = 'Alt+Shift+F';
+      document.getElementById('key-visible').textContent = 'Alt+Shift+V';
+      document.getElementById('key-region').textContent = 'Alt+Shift+S';
+    }
+  }
+
+  async toggleDriveConnection() {
+    const btn = document.getElementById('btn-connect-drive');
+    const isConnected = btn.textContent === 'Disconnect';
+
+    if (isConnected) {
+      await this.disconnectDrive();
+    } else {
+      await this.connectDrive();
+    }
+  }
+
   async connectDrive() {
     const btn = document.getElementById('btn-connect-drive');
     btn.textContent = 'Connecting...';
@@ -127,10 +235,8 @@ class SettingsController {
       const userInfo = await this.cloudManager.getUserInfo();
 
       document.getElementById('cloud-account').textContent = userInfo.email;
+      document.getElementById('drive-folder-info').style.display = 'flex';
       btn.textContent = 'Disconnect';
-
-      // Load folders
-      await this.loadDriveFolders();
     } catch (error) {
       console.error('Drive connection failed:', error);
       document.getElementById('cloud-account').textContent = 'Connection failed';
@@ -140,25 +246,22 @@ class SettingsController {
     btn.disabled = false;
   }
 
-  async loadDriveFolders() {
+  async disconnectDrive() {
+    const btn = document.getElementById('btn-connect-drive');
+    btn.textContent = 'Disconnecting...';
+    btn.disabled = true;
+
     try {
-      const folders = await this.cloudManager.listFolders();
-      const select = document.getElementById('drive-folder');
-      select.disabled = false;
-
-      // Clear and add options
-      select.innerHTML = '<option value="">Root folder</option>';
-      folders.forEach(folder => {
-        const option = document.createElement('option');
-        option.value = folder.id;
-        option.textContent = folder.name;
-        select.appendChild(option);
-      });
-
-      select.value = this.settings.driveFolder;
+      await this.cloudManager.revokeToken();
+      document.getElementById('cloud-account').textContent = 'Not connected';
+      document.getElementById('drive-folder-info').style.display = 'none';
+      btn.textContent = 'Connect';
     } catch (error) {
-      console.error('Failed to load folders:', error);
+      console.error('Drive disconnect failed:', error);
+      btn.textContent = 'Disconnect';
     }
+
+    btn.disabled = false;
   }
 
   async updateStorageInfo() {
@@ -191,9 +294,8 @@ class SettingsController {
         captureDelay: 0,
         scrollDelay: 500,
         hideFixed: true,
-        driveFolder: '',
         autoCopyLink: true,
-        maxHistory: 500
+        maxHistory: 100
       };
 
       this.updateUI();

@@ -1,7 +1,8 @@
-// PageGrab History Page
+// PageGrabb History Page
 
 import { StorageManager } from '../utils/storage.js';
 import { ExportManager } from '../utils/export.js';
+import { ThemeManager } from '../utils/theme.js';
 
 class HistoryController {
   constructor() {
@@ -11,6 +12,7 @@ class HistoryController {
     this.screenshots = [];
     this.selectedIds = new Set();
     this.currentPreview = null;
+    this.settings = { maxHistory: 100 };
 
     this.grid = document.getElementById('screenshots-grid');
     this.emptyState = document.getElementById('empty-state');
@@ -21,9 +23,16 @@ class HistoryController {
   }
 
   async init() {
+    await this.loadSettings();
     await this.loadScreenshots();
     await this.updateStorageInfo();
     this.bindEvents();
+  }
+
+  async loadSettings() {
+    const defaults = { maxHistory: 100 };
+    const result = await chrome.storage.local.get('settings');
+    this.settings = { ...defaults, ...result.settings };
   }
 
   async loadScreenshots() {
@@ -66,22 +75,61 @@ class HistoryController {
 
     const date = new Date(screenshot.timestamp);
     const formattedDate = date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
-
     const fileSize = this.formatFileSize(screenshot.fileSize);
 
-    card.innerHTML = `
-      <div class="card-checkbox" data-id="${screenshot.id}"></div>
-      <img class="card-thumbnail" src="${screenshot.thumbnail}" alt="${screenshot.title}" loading="lazy">
-      <div class="card-info">
-        <div class="card-title">${this.escapeHtml(screenshot.title)}</div>
-        <div class="card-url">${this.escapeHtml(screenshot.url)}</div>
-        <div class="card-meta">
-          <span class="card-type">${screenshot.captureType}</span>
-          <span>${formattedDate}</span>
-          <span>${fileSize}</span>
-        </div>
-      </div>
-    `;
+    // Use DOM methods instead of innerHTML to prevent XSS
+    const checkbox = document.createElement('div');
+    checkbox.className = 'card-checkbox';
+    checkbox.dataset.id = screenshot.id;
+
+    const img = document.createElement('img');
+    img.className = 'card-thumbnail';
+    img.loading = 'lazy';
+    // Validate thumbnail is a data URL to prevent javascript: URLs
+    if (screenshot.thumbnail && screenshot.thumbnail.startsWith('data:image/')) {
+      img.src = screenshot.thumbnail;
+    }
+    img.alt = screenshot.title || 'Screenshot'; // Safe: alt is set via property, not attribute
+
+    const info = document.createElement('div');
+    info.className = 'card-info';
+
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    title.textContent = screenshot.title || 'Untitled'; // Safe: textContent auto-escapes
+
+    const url = document.createElement('div');
+    url.className = 'card-url';
+    url.textContent = screenshot.url || ''; // Safe: textContent auto-escapes
+
+    const meta = document.createElement('div');
+    meta.className = 'card-meta';
+
+    const typeSpan = document.createElement('span');
+    typeSpan.className = 'card-type';
+    // Validate captureType is one of expected values
+    const validTypes = ['visible', 'fullPage', 'region'];
+    typeSpan.textContent = validTypes.includes(screenshot.captureType)
+      ? screenshot.captureType
+      : 'unknown';
+
+    const dateSpan = document.createElement('span');
+    dateSpan.textContent = formattedDate;
+
+    const sizeSpan = document.createElement('span');
+    sizeSpan.textContent = fileSize;
+
+    meta.appendChild(typeSpan);
+    meta.appendChild(dateSpan);
+    meta.appendChild(sizeSpan);
+
+    info.appendChild(title);
+    info.appendChild(url);
+    info.appendChild(meta);
+
+    card.appendChild(checkbox);
+    card.appendChild(img);
+    card.appendChild(info);
 
     return card;
   }
@@ -276,7 +324,7 @@ class HistoryController {
     if (!this.currentPreview) return;
 
     const blob = await this.exportManager.exportAsPng(this.currentPreview.imageData);
-    const filename = this.exportManager.generateFilename('pagegrab', 'png');
+    const filename = this.exportManager.generateFilename('pagegrabb', 'png');
     this.exportManager.downloadBlob(blob, filename);
   }
 
@@ -306,10 +354,12 @@ class HistoryController {
   }
 
   async updateStorageInfo() {
-    const { totalSize, count } = await this.storageManager.getStorageUsage();
-    const maxSize = 500 * 1024 * 1024; // 500 MB
+    const { totalSize } = await this.storageManager.getStorageUsage();
+    const maxSizeMB = this.settings.maxHistory || 500;
+    const maxSize = maxSizeMB * 1024 * 1024;
 
     document.getElementById('storage-used').textContent = this.formatFileSize(totalSize);
+    document.getElementById('storage-limit').textContent = maxSizeMB >= 1000 ? '1 GB' : maxSizeMB + ' MB';
     document.getElementById('storage-fill').style.width = `${(totalSize / maxSize) * 100}%`;
   }
 
@@ -338,5 +388,6 @@ class HistoryController {
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
+  ThemeManager.init();
   new HistoryController();
 });

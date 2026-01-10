@@ -1,13 +1,15 @@
-// PageGrab Editor - Canvas-based annotation tool
+// PageGrabb Editor - Canvas-based annotation tool
 
 import { ExportManager } from '../utils/export.js';
 import { StorageManager } from '../utils/storage.js';
 import { CloudManager } from '../utils/cloud.js';
+import { InlineTextEditor } from './inline-text-editor.js';
+import { ThemeManager } from '../utils/theme.js';
 
 class EditorController {
   constructor() {
     this.canvas = document.getElementById('editor-canvas');
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
     this.overlayCanvas = document.getElementById('overlay-canvas');
     this.overlayCtx = this.overlayCanvas.getContext('2d');
 
@@ -36,15 +38,167 @@ class EditorController {
 
     // Drawing state
     this.currentPath = [];
-    this.shapes = [];
+
+    // Inline text editor
+    this.inlineTextEditor = null;
+
+    // User settings
+    this.settings = {};
 
     this.init();
   }
 
   async init() {
+    await this.loadSettings();
     await this.loadImage();
+    this.initInlineTextEditor();
     this.bindEvents();
     this.updateUI();
+  }
+
+  async loadSettings() {
+    const defaults = {
+      defaultFormat: 'png',
+      jpegQuality: 90,
+      autoSaveHistory: true,
+      autoCopyLink: true
+    };
+    const result = await chrome.storage.local.get('settings');
+    this.settings = { ...defaults, ...result.settings };
+  }
+
+  initInlineTextEditor() {
+    const canvasWrapper = document.getElementById('canvas-wrapper');
+    this.inlineTextEditor = new InlineTextEditor(canvasWrapper, (textData) => {
+      this.commitText(textData);
+    });
+    this.inlineTextEditor.setColor(this.strokeColor);
+  }
+
+  commitText(textData) {
+    const { text, x, y, fontFamily, fontSize, fontWeight, fontStyle, color } = textData;
+
+    // Build font string
+    const font = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
+
+    this.ctx.save();
+    this.ctx.font = font;
+    this.ctx.fillStyle = color;
+    this.ctx.textBaseline = 'top';
+
+    // Handle multi-line text
+    const lines = text.split('\n');
+    const lineHeight = fontSize * 1.2;
+
+    lines.forEach((line, index) => {
+      this.ctx.fillText(line, x, y + (index * lineHeight));
+    });
+
+    this.ctx.restore();
+    this.saveToHistory();
+  }
+
+  bindShapeDropdown() {
+    const dropdown = document.getElementById('shape-dropdown');
+    const trigger = document.getElementById('shape-trigger');
+    const shapeIcon = document.getElementById('shape-icon');
+
+    if (!dropdown || !trigger) return;
+
+    // Toggle dropdown on trigger click
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropdown.classList.toggle('open');
+    });
+
+    // Close dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+      if (!dropdown.contains(e.target)) {
+        dropdown.classList.remove('open');
+      }
+    });
+
+    // Handle shape option clicks
+    document.querySelectorAll('.shape-option').forEach(option => {
+      option.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tool = option.dataset.tool;
+
+        // Update active state
+        document.querySelectorAll('.shape-option').forEach(opt => opt.classList.remove('active'));
+        option.classList.add('active');
+
+        // Update trigger icon by cloning SVG from the selected option
+        const optionSvg = option.querySelector('svg');
+        if (optionSvg && shapeIcon) {
+          const clonedNodes = Array.from(optionSvg.childNodes).map(child => child.cloneNode(true));
+          shapeIcon.replaceChildren(...clonedNodes);
+        }
+
+        // Set tool and close dropdown
+        this.setTool(tool);
+        dropdown.classList.remove('open');
+
+        // Mark the trigger as active
+        trigger.classList.add('active');
+      });
+    });
+  }
+
+  bindTextToolbarEvents() {
+    // Font family selector
+    const fontSelect = document.getElementById('font-family');
+    if (fontSelect) {
+      fontSelect.addEventListener('change', (e) => {
+        if (this.inlineTextEditor) {
+          this.inlineTextEditor.setFontFamily(e.target.value);
+        }
+      });
+    }
+
+    // Font size
+    const fontSizeInput = document.getElementById('font-size');
+    if (fontSizeInput) {
+      fontSizeInput.addEventListener('input', (e) => {
+        if (this.inlineTextEditor) {
+          this.inlineTextEditor.setFontSize(parseInt(e.target.value));
+        }
+      });
+    }
+
+    // Bold button
+    const boldBtn = document.getElementById('btn-bold');
+    if (boldBtn) {
+      boldBtn.addEventListener('click', () => {
+        if (this.inlineTextEditor) {
+          const isBold = this.inlineTextEditor.toggleBold();
+          boldBtn.classList.toggle('active', isBold);
+        }
+      });
+    }
+
+    // Italic button
+    const italicBtn = document.getElementById('btn-italic');
+    if (italicBtn) {
+      italicBtn.addEventListener('click', () => {
+        if (this.inlineTextEditor) {
+          const isItalic = this.inlineTextEditor.toggleItalic();
+          italicBtn.classList.toggle('active', isItalic);
+        }
+      });
+    }
+
+    // Alignment buttons
+    document.querySelectorAll('.align-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const align = e.currentTarget.dataset.align;
+        if (this.inlineTextEditor) {
+          this.inlineTextEditor.setTextAlign(align);
+        }
+        document.querySelectorAll('.align-btn').forEach(b => b.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+      });
+    });
   }
 
   async loadImage() {
@@ -70,6 +224,12 @@ class EditorController {
         this.ctx.drawImage(img, 0, 0);
         this.saveToHistory();
         this.updateDimensions();
+
+        // Scroll to top of canvas after load
+        const editorMain = document.querySelector('.editor-main');
+        if (editorMain) {
+          editorMain.scrollTop = 0;
+        }
       };
       img.src = imageData;
     }
@@ -77,16 +237,16 @@ class EditorController {
 
   bindEvents() {
     // Tool buttons
-    document.querySelectorAll('.tool-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const tool = e.currentTarget.dataset.tool;
-        this.setTool(tool);
-      });
+    document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+      btn.addEventListener('click', (e) => this.setTool(e.currentTarget.dataset.tool));
     });
 
     // Color pickers
     document.getElementById('stroke-color').addEventListener('input', (e) => {
       this.strokeColor = e.target.value;
+      if (this.inlineTextEditor) {
+        this.inlineTextEditor.setColor(this.strokeColor);
+      }
     });
 
     document.getElementById('fill-color').addEventListener('input', (e) => {
@@ -99,6 +259,12 @@ class EditorController {
       this.strokeSize = parseInt(e.target.value);
       document.getElementById('stroke-size-value').textContent = this.strokeSize;
     });
+
+    // Shape dropdown
+    this.bindShapeDropdown();
+
+    // Text toolbar events
+    this.bindTextToolbarEvents();
 
     // Canvas events
     this.canvas.addEventListener('mousedown', (e) => this.handleMouseDown(e));
@@ -124,19 +290,27 @@ class EditorController {
       document.getElementById('quality-value').textContent = e.target.value + '%';
     });
 
-    // Text dialog
-    document.getElementById('text-cancel').addEventListener('click', () => this.hideTextDialog());
-    document.getElementById('text-confirm').addEventListener('click', () => this.addText());
-
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => this.handleKeyboard(e));
   }
 
   setTool(tool) {
     this.currentTool = tool;
-    document.querySelectorAll('.tool-btn').forEach(btn => {
+
+    // Shape tools that are in the dropdown
+    const shapeTools = ['line', 'arrow', 'rectangle', 'ellipse'];
+    const isShapeTool = shapeTools.includes(tool);
+
+    // Update tool button active states
+    document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tool === tool);
     });
+
+    // Update shape dropdown trigger active state
+    const shapeTrigger = document.getElementById('shape-trigger');
+    if (shapeTrigger) {
+      shapeTrigger.classList.toggle('active', isShapeTool);
+    }
 
     // Update cursor
     const cursors = {
@@ -154,32 +328,45 @@ class EditorController {
     this.canvas.style.cursor = cursors[tool] || 'default';
   }
 
-  handleMouseDown(e) {
+  getCanvasCoordinates(e) {
     const rect = this.canvas.getBoundingClientRect();
     const scaleX = this.canvas.width / rect.width;
     const scaleY = this.canvas.height / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+      scale: scaleX
+    };
+  }
 
-    this.startX = (e.clientX - rect.left) * scaleX;
-    this.startY = (e.clientY - rect.top) * scaleY;
+  handleMouseDown(e) {
+    const coords = this.getCanvasCoordinates(e);
+    this.startX = coords.x;
+    this.startY = coords.y;
     this.isDrawing = true;
 
     if (this.currentTool === 'pen' || this.currentTool === 'highlighter') {
       this.currentPath = [{ x: this.startX, y: this.startY }];
     } else if (this.currentTool === 'text') {
-      this.showTextDialog(this.startX, this.startY);
+      if (this.inlineTextEditor) {
+        this.inlineTextEditor.activate(this.startX, this.startY, coords.scale);
+        this.showTextToolbar(true);
+      }
       this.isDrawing = false;
+    }
+  }
+
+  showTextToolbar(show) {
+    const toolbar = document.getElementById('text-toolbar');
+    if (toolbar) {
+      toolbar.style.display = show ? 'flex' : 'none';
     }
   }
 
   handleMouseMove(e) {
     if (!this.isDrawing) return;
 
-    const rect = this.canvas.getBoundingClientRect();
-    const scaleX = this.canvas.width / rect.width;
-    const scaleY = this.canvas.height / rect.height;
-
-    const currentX = (e.clientX - rect.left) * scaleX;
-    const currentY = (e.clientY - rect.top) * scaleY;
+    const { x: currentX, y: currentY } = this.getCanvasCoordinates(e);
 
     // Clear overlay
     this.overlayCtx.clearRect(0, 0, this.overlayCanvas.width, this.overlayCanvas.height);
@@ -215,12 +402,7 @@ class EditorController {
     if (!this.isDrawing) return;
     this.isDrawing = false;
 
-    const rect = this.canvas.getBoundingClientRect();
-    const scaleX = this.canvas.width / rect.width;
-    const scaleY = this.canvas.height / rect.height;
-
-    const endX = (e.clientX - rect.left) * scaleX;
-    const endY = (e.clientY - rect.top) * scaleY;
+    const { x: endX, y: endY } = this.getCanvasCoordinates(e);
 
     // Clear overlay
     this.overlayCtx.clearRect(0, 0, this.overlayCanvas.width, this.overlayCanvas.height);
@@ -228,8 +410,10 @@ class EditorController {
     // Draw on main canvas
     switch (this.currentTool) {
       case 'pen':
+        this.drawPath(this.ctx, this.currentPath, false);
+        break;
       case 'highlighter':
-        this.drawPath(this.ctx, this.currentPath, this.currentTool === 'highlighter');
+        this.drawPath(this.ctx, this.currentPath, true);
         break;
       case 'line':
         this.drawLine(this.ctx, this.startX, this.startY, endX, endY);
@@ -253,6 +437,11 @@ class EditorController {
 
     if (this.currentTool !== 'select') {
       this.saveToHistory();
+    }
+
+    // Switch back to select tool after crop
+    if (this.currentTool === 'crop') {
+      this.setTool('select');
     }
   }
 
@@ -447,46 +636,20 @@ class EditorController {
 
     // Put cropped image
     this.ctx.putImageData(imageData, 0, 0);
-
     this.updateDimensions();
-    this.setTool('select');
-  }
-
-  showTextDialog(x, y) {
-    this.textPosition = { x, y };
-    document.getElementById('text-modal').classList.add('active');
-    document.getElementById('text-input').focus();
-  }
-
-  hideTextDialog() {
-    document.getElementById('text-modal').classList.remove('active');
-    document.getElementById('text-input').value = '';
-  }
-
-  addText() {
-    const text = document.getElementById('text-input').value;
-    const fontSize = parseInt(document.getElementById('text-size').value);
-
-    if (!text.trim()) {
-      this.hideTextDialog();
-      return;
-    }
-
-    this.ctx.font = `${fontSize}px sans-serif`;
-    this.ctx.fillStyle = this.strokeColor;
-    this.ctx.fillText(text, this.textPosition.x, this.textPosition.y);
-
-    this.saveToHistory();
-    this.hideTextDialog();
   }
 
   saveToHistory() {
     // Remove any redo states
     this.history = this.history.slice(0, this.historyIndex + 1);
 
-    // Add current state
-    const imageData = this.canvas.toDataURL('image/png');
-    this.history.push(imageData);
+    // Add current state with canvas dimensions
+    const state = {
+      imageData: this.canvas.toDataURL('image/png'),
+      width: this.canvas.width,
+      height: this.canvas.height
+    };
+    this.history.push(state);
 
     // Limit history size
     if (this.history.length > this.maxHistory) {
@@ -513,13 +676,23 @@ class EditorController {
   }
 
   loadHistoryState() {
+    const state = this.history[this.historyIndex];
     const img = new Image();
     img.onload = () => {
+      // Restore canvas dimensions
+      this.canvas.width = state.width;
+      this.canvas.height = state.height;
+      this.overlayCanvas.width = state.width;
+      this.overlayCanvas.height = state.height;
+
+      // Draw the image
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       this.ctx.drawImage(img, 0, 0);
+
       this.updateHistoryButtons();
+      this.updateDimensions();
     };
-    img.src = this.history[this.historyIndex];
+    img.src = state.imageData;
   }
 
   updateHistoryButtons() {
@@ -528,7 +701,6 @@ class EditorController {
   }
 
   handleKeyboard(e) {
-    // Tool shortcuts
     const toolShortcuts = {
       'v': 'select',
       'p': 'pen',
@@ -542,14 +714,16 @@ class EditorController {
       'c': 'crop'
     };
 
-    if (!e.ctrlKey && !e.metaKey && toolShortcuts[e.key.toLowerCase()]) {
-      this.setTool(toolShortcuts[e.key.toLowerCase()]);
+    const key = e.key.toLowerCase();
+    const hasModifier = e.ctrlKey || e.metaKey;
+
+    if (!hasModifier && toolShortcuts[key]) {
+      this.setTool(toolShortcuts[key]);
       return;
     }
 
-    // Ctrl shortcuts
-    if (e.ctrlKey || e.metaKey) {
-      switch (e.key.toLowerCase()) {
+    if (hasModifier) {
+      switch (key) {
         case 'z':
           e.preventDefault();
           if (e.shiftKey) {
@@ -575,10 +749,8 @@ class EditorController {
       }
     }
 
-    // Escape
     if (e.key === 'Escape') {
       this.hideSaveDialog();
-      this.hideTextDialog();
     }
   }
 
@@ -589,8 +761,26 @@ class EditorController {
   }
 
   showSaveDialog() {
-    const filename = this.exportManager.generateFilename('pagegrab', 'png').replace('.png', '');
+    const filename = this.exportManager.generateFilename('pagegrabb', 'png').replace('.png', '');
     document.getElementById('save-filename').value = filename;
+
+    // Apply user's default format setting
+    const formatSelect = document.getElementById('save-format');
+    formatSelect.value = this.settings.defaultFormat || 'png';
+
+    // Apply user's default JPEG quality
+    const qualitySlider = document.getElementById('save-quality');
+    const qualityValue = document.getElementById('quality-value');
+    qualitySlider.value = this.settings.jpegQuality || 90;
+    qualityValue.textContent = qualitySlider.value + '%';
+
+    // Show/hide quality group based on format
+    const qualityGroup = document.getElementById('quality-group');
+    qualityGroup.style.display = formatSelect.value === 'jpeg' ? 'block' : 'none';
+
+    // Apply user's auto-save to history setting
+    document.getElementById('save-to-history').checked = this.settings.autoSaveHistory !== false;
+
     document.getElementById('save-modal').classList.add('active');
   }
 
@@ -646,15 +836,25 @@ class EditorController {
     try {
       const imageData = this.canvas.toDataURL('image/png');
       const blob = await this.exportManager.exportAsPng(imageData);
-      const filename = this.exportManager.generateFilename('pagegrab', 'png');
+      const filename = this.exportManager.generateFilename('pagegrabb', 'png');
 
-      const file = await this.cloudManager.uploadFile(blob, filename);
+      // Get or create the PageGrabb Screenshots folder
+      const folder = await this.cloudManager.getOrCreateAppFolder();
+      const file = await this.cloudManager.uploadFile(blob, filename, folder.id);
       const links = await this.cloudManager.getShareableLink(file.id);
 
-      // Copy link to clipboard
-      await navigator.clipboard.writeText(links.viewLink);
-
-      this.setStatus('Uploaded! Link copied to clipboard');
+      // Copy link to clipboard if setting enabled
+      if (this.settings.autoCopyLink !== false) {
+        try {
+          await navigator.clipboard.writeText(links.viewLink);
+          this.setStatus('Uploaded! Link copied to clipboard');
+        } catch (clipboardError) {
+          console.warn('Failed to copy link:', clipboardError);
+          this.setStatus('Uploaded! (Could not copy link)');
+        }
+      } else {
+        this.setStatus('Uploaded successfully!');
+      }
     } catch (error) {
       console.error('Upload error:', error);
       this.setStatus('Upload failed: ' + error.message);
@@ -678,5 +878,6 @@ class EditorController {
 
 // Initialize editor
 document.addEventListener('DOMContentLoaded', () => {
+  ThemeManager.init();
   new EditorController();
 });

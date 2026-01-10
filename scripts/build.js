@@ -69,7 +69,9 @@ function copyStaticFiles() {
     { src: 'src/history/history.css', dest: 'history/history.css' },
     { src: 'src/content/selector.css', dest: 'content/selector.css' },
     { src: 'src/background/offscreen.html', dest: 'background/offscreen.html' },
-    { src: 'src/lib/jspdf.umd.min.js', dest: 'lib/jspdf.umd.min.js' }
+    { src: 'src/lib/jspdf.umd.min.js', dest: 'lib/jspdf.umd.min.js' },
+    // Handwritten font for text tool
+    { src: 'src/editor/assets/fonts/Virgil.woff2', dest: 'editor/assets/fonts/Virgil.woff2' }
   ];
 
   // Copy icons
@@ -140,8 +142,9 @@ function updateHtmlReferences() {
     if (fs.existsSync(htmlPath)) {
       let html = fs.readFileSync(htmlPath, 'utf8');
 
-      // Update script src paths
-      html = html.replace(/src="[^"]*\.js"/g, `src="${jsFile}"`);
+      // Update script src paths - only for type="module" scripts (main entry points)
+      // This preserves lib scripts like rough.js
+      html = html.replace(/src="[^"]*\.js"\s+type="module"/g, `src="${jsFile}" type="module"`);
 
       // Update CSS paths
       html = html.replace(/href="[^"]*\.css"/g, (match) => {

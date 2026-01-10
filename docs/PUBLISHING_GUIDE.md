@@ -1,6 +1,6 @@
 # Chrome Web Store Publishing Guide
 
-A complete step-by-step guide to publishing PageGrab on the Chrome Web Store.
+A complete step-by-step guide to publishing PageGrabb on the Chrome Web Store.
 
 ---
 
@@ -77,7 +77,7 @@ Before publishing, ensure your `manifest.json` has:
 
 ```json
 {
-  "name": "PageGrab - Full Page Screenshot",
+  "name": "PageGrabb - Full Page Screenshot",
   "version": "1.0.0",
   "description": "Capture, annotate, and share full-page screenshots with ease. Features full page capture, region selection, annotation tools, and Google Drive upload.",
   "manifest_version": 3,
@@ -92,7 +92,7 @@ Before publishing, ensure your `manifest.json` has:
 
 ### Step 2.3: Set Up Google OAuth (for Drive Integration)
 
-Since PageGrab uses Google Drive, you need to configure OAuth:
+Since PageGrabb uses Google Drive, you need to configure OAuth:
 
 1. Go to **Google Cloud Console**:
    ```
@@ -110,7 +110,7 @@ Since PageGrab uses Google Drive, you need to configure OAuth:
    - Go to "APIs & Services" → "OAuth consent screen"
    - Choose "External" user type
    - Fill in required fields:
-     - App name: "PageGrab"
+     - App name: "PageGrabb"
      - User support email: your email
      - Developer contact: your email
    - Add scopes: `https://www.googleapis.com/auth/drive.file`
@@ -120,7 +120,7 @@ Since PageGrab uses Google Drive, you need to configure OAuth:
    - Go to "APIs & Services" → "Credentials"
    - Click "Create Credentials" → "OAuth client ID"
    - Application type: "Chrome Extension"
-   - Name: "PageGrab Chrome Extension"
+   - Name: "PageGrabb Chrome Extension"
    - **Item ID**: You'll get this after uploading to Chrome Web Store (update later)
 
 6. Update `manifest.json` with your Client ID:
@@ -168,7 +168,7 @@ Use a tool like Figma, Canva, or Photoshop:
 ```
 ┌─────────────────────────────┐
 │                             │
-│    [PageGrab Logo]          │
+│    [PageGrabb Logo]          │
 │                             │
 │  Full Page Screenshots      │
 │  Made Easy                  │
@@ -190,7 +190,7 @@ Capture full-page screenshots, annotate with drawing tools, and share to Google 
 
 #### Detailed Description
 ```
-PageGrab - The Ultimate Screenshot Tool for Chrome
+PageGrabb - The Ultimate Screenshot Tool for Chrome
 
 📸 CAPTURE MODES
 • Full Page - Capture entire scrollable pages
@@ -237,19 +237,19 @@ You need a privacy policy URL. Create one at:
 Example privacy policy template:
 
 ```markdown
-# PageGrab Privacy Policy
+# PageGrabb Privacy Policy
 
 Last updated: [DATE]
 
 ## Data Collection
-PageGrab does not collect, store, or transmit any personal data to external servers.
+PageGrabb does not collect, store, or transmit any personal data to external servers.
 
 ## Local Storage
 - Screenshots are stored locally in your browser using IndexedDB
 - Settings are stored locally using Chrome's storage API
 
 ## Google Drive Integration (Optional)
-- If you choose to use Google Drive upload, PageGrab will:
+- If you choose to use Google Drive upload, PageGrabb will:
   - Request permission to upload files to your Drive
   - Only access files it creates
   - Never access other files in your Drive
@@ -291,7 +291,7 @@ If validation fails, you'll see specific error messages. Common issues:
 | Field | Value |
 |-------|-------|
 | Language | English (or your primary) |
-| Title | PageGrab - Full Page Screenshot |
+| Title | PageGrabb - Full Page Screenshot |
 | Summary | Your 132-char description |
 | Description | Your detailed description |
 | Category | Productivity (or Developer Tools) |

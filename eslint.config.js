@@ -66,7 +66,7 @@ export default [
       'no-unused-expressions': 'warn',
 
       // Variables
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'no-use-before-define': ['error', { functions: false }],
 
       // Stylistic

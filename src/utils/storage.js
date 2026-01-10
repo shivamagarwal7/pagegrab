@@ -1,13 +1,22 @@
-// PageGrab Storage Manager - IndexedDB wrapper for screenshot history
+// PageGrabb Storage Manager - IndexedDB wrapper for screenshot history
 
-const DB_NAME = 'PageGrabDB';
+const DB_NAME = 'PageGrabbDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'screenshots';
-const MAX_STORAGE_MB = 500; // Maximum storage limit in MB
+const DEFAULT_MAX_STORAGE_MB = 100; // Default maximum storage limit in MB
 
 export class StorageManager {
   constructor() {
     this.db = null;
+  }
+
+  async getMaxStorageMB() {
+    try {
+      const result = await chrome.storage.local.get('settings');
+      return result.settings?.maxHistory || DEFAULT_MAX_STORAGE_MB;
+    } catch {
+      return DEFAULT_MAX_STORAGE_MB;
+    }
   }
 
   async initializeStorage() {
@@ -45,11 +54,13 @@ export class StorageManager {
     return this.db;
   }
 
-  async saveToHistory(imageData, metadata) {
+  async saveToHistory(imageData, metadata, thumbnail = null) {
     const db = await this.ensureDb();
 
-    // Create thumbnail for faster loading
-    const thumbnail = await this.createThumbnail(imageData, 200);
+    // Use provided thumbnail or create one (createThumbnail only works in DOM context)
+    if (!thumbnail) {
+      thumbnail = await this.createThumbnail(imageData, 200);
+    }
 
     // Calculate file size
     const blob = await this.dataUrlToBlob(imageData);
@@ -104,7 +115,7 @@ export class StorageManager {
             cursor.continue();
           } else {
             // Return metadata and thumbnail, not full image
-            const { imageData, ...metadata } = cursor.value;
+            const { imageData: _imageData, ...metadata } = cursor.value;
             results.push(metadata);
             collected++;
             cursor.continue();
@@ -198,7 +209,8 @@ export class StorageManager {
 
   async checkStorageQuota() {
     const { totalSize } = await this.getStorageUsage();
-    const maxBytes = MAX_STORAGE_MB * 1024 * 1024;
+    const maxStorageMB = await this.getMaxStorageMB();
+    const maxBytes = maxStorageMB * 1024 * 1024;
 
     if (totalSize > maxBytes) {
       // Delete oldest screenshots until under quota
@@ -254,7 +266,7 @@ export class StorageManager {
 
         // Sort by timestamp descending and return without full image data
         filtered.sort((a, b) => b.timestamp - a.timestamp);
-        resolve(filtered.map(({ imageData, ...metadata }) => metadata));
+        resolve(filtered.map(({ imageData: _imageData, ...metadata }) => metadata));
       };
 
       request.onerror = () => reject(request.error);

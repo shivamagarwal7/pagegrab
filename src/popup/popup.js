@@ -1,4 +1,6 @@
-// PageGrab Popup Script
+// PageGrabb Popup Script
+
+import { ThemeManager } from '../utils/theme.js';
 
 class PopupController {
   constructor() {
@@ -42,11 +44,14 @@ class PopupController {
     this.settingsBtn.addEventListener('click', () => this.openSettings());
     this.tryExampleLink.addEventListener('click', (e) => this.openExamplePage(e));
 
+    // Set platform-specific keyboard shortcuts
+    this.updateShortcuts();
+
     // Check if current tab is restricted on popup open
     this.checkCurrentTab();
 
     // Listen for progress updates from background
-    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    chrome.runtime.onMessage.addListener((message, _sender, _sendResponse) => {
       if (message.type === 'CAPTURE_PROGRESS') {
         this.updateProgress(message.progress, message.status);
       } else if (message.type === 'CAPTURE_COMPLETE') {
@@ -68,6 +73,18 @@ class PopupController {
     } catch (error) {
       console.error('Error checking tab:', error);
     }
+  }
+
+  updateShortcuts() {
+    const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0 ||
+                  navigator.userAgent.toUpperCase().indexOf('MAC') >= 0;
+
+    if (isMac) {
+      document.getElementById('shortcut-full').textContent = '⌥⇧F';
+      document.getElementById('shortcut-visible').textContent = '⌥⇧V';
+      document.getElementById('shortcut-region').textContent = '⌥⇧S';
+    }
+    // Windows/Linux keeps the default Alt+Shift+X format from HTML
   }
 
   showRestrictedNotice(message) {
@@ -136,8 +153,8 @@ class PopupController {
 
   openExamplePage(e) {
     e.preventDefault();
-    // Open NASA's Astronomy Picture of the Day - updated daily with stunning space imagery
-    chrome.tabs.create({ url: 'https://apod.nasa.gov/apod/' });
+    // Open Unsplash - beautiful high-quality photography
+    chrome.tabs.create({ url: 'https://unsplash.com' });
     window.close();
   }
 
@@ -161,7 +178,7 @@ class PopupController {
     }
   }
 
-  onCaptureComplete(imageData) {
+  onCaptureComplete(_imageData) {
     this.setCapturing(false);
     this.statusBar.classList.add('active');
     this.statusText.textContent = 'Capture complete!';
@@ -186,5 +203,6 @@ class PopupController {
 
 // Initialize popup
 document.addEventListener('DOMContentLoaded', () => {
+  ThemeManager.init();
   new PopupController();
 });

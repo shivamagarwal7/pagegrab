@@ -313,9 +313,9 @@ describe('Background Service Worker', () => {
     test('should generate default filename with timestamp', () => {
       const timestamp = Date.now();
       const format = 'png';
-      const defaultFilename = `pagegrab-${timestamp}.${format}`;
+      const defaultFilename = `pagegrabb-${timestamp}.${format}`;
 
-      expect(defaultFilename).toContain('pagegrab-');
+      expect(defaultFilename).toContain('pagegrabb-');
       expect(defaultFilename).toEndWith('.png');
     });
   });

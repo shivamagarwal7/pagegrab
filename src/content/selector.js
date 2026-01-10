@@ -1,31 +1,37 @@
-// PageGrab Region Selector - Injects overlay for region selection
+// PageGrabb Region Selector - Injects overlay for region selection
 
 (function() {
   // Prevent multiple injections
-  if (document.getElementById('pagegrab-selector-overlay')) {
+  if (document.getElementById('pagegrabb-selector-overlay')) {
     return;
   }
 
   // Create overlay container
   const overlay = document.createElement('div');
-  overlay.id = 'pagegrab-selector-overlay';
-  overlay.className = 'pagegrab-overlay';
+  overlay.id = 'pagegrabb-selector-overlay';
+  overlay.className = 'pagegrabb-overlay';
 
   // Create selection box
   const selectionBox = document.createElement('div');
-  selectionBox.className = 'pagegrab-selection';
+  selectionBox.className = 'pagegrabb-selection';
 
   // Create dimension tooltip
   const tooltip = document.createElement('div');
-  tooltip.className = 'pagegrab-tooltip';
+  tooltip.className = 'pagegrabb-tooltip';
 
   // Create instruction banner
   const banner = document.createElement('div');
-  banner.className = 'pagegrab-banner';
-  banner.innerHTML = `
-    <span>Click and drag to select a region</span>
-    <span class="pagegrab-banner-hint">Press ESC to cancel</span>
-  `;
+  banner.className = 'pagegrabb-banner';
+
+  const instructionText = document.createElement('span');
+  instructionText.textContent = 'Click and drag to select a region';
+
+  const hintText = document.createElement('span');
+  hintText.className = 'pagegrabb-banner-hint';
+  hintText.textContent = 'Press ESC to cancel';
+
+  banner.appendChild(instructionText);
+  banner.appendChild(hintText);
 
   overlay.appendChild(selectionBox);
   overlay.appendChild(tooltip);

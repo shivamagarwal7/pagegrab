@@ -22,7 +22,7 @@ describe('StorageManager', () => {
   describe('initializeStorage', () => {
     test('should initialize IndexedDB successfully', async () => {
       expect(storageManager.db).toBeDefined();
-      expect(storageManager.db.name).toBe('PageGrabDB');
+      expect(storageManager.db.name).toBe('PageGrabbDB');
     });
 
     test('should create screenshots object store', async () => {

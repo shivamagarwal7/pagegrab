@@ -1,7 +1,38 @@
-// PageGrab Background Service Worker
+// PageGrabb Background Service Worker
 
 import { StorageManager } from '../utils/storage.js';
 import { ExportManager } from '../utils/export.js';
+
+// Security: Input validation helpers
+const SecurityUtils = {
+  // Validate data URL format
+  isValidDataUrl(str) {
+    if (typeof str !== 'string') return false;
+    return str.startsWith('data:image/') && str.includes(';base64,');
+  },
+
+  // Validate numeric bounds
+  isValidBounds(bounds) {
+    if (!bounds || typeof bounds !== 'object') return false;
+    const { x, y, width, height } = bounds;
+    return (
+      typeof x === 'number' && isFinite(x) && x >= 0 &&
+      typeof y === 'number' && isFinite(y) && y >= 0 &&
+      typeof width === 'number' && isFinite(width) && width > 0 &&
+      typeof height === 'number' && isFinite(height) && height > 0
+    );
+  },
+
+  // Validate positive integer (for IDs, tabIds, etc.)
+  isPositiveInt(val) {
+    return typeof val === 'number' && Number.isInteger(val) && val > 0;
+  },
+
+  // Validate message type against allowed types
+  isValidMessageType(type, allowedTypes) {
+    return typeof type === 'string' && allowedTypes.includes(type);
+  }
+};
 
 class BackgroundController {
   constructor() {
@@ -11,7 +42,8 @@ class BackgroundController {
     this.defaultSettings = {
       scrollDelay: 500,  // Chrome limits captureVisibleTab to 2 calls/sec (min 500ms)
       captureDelay: 0,
-      hideFixed: true
+      hideFixed: true,
+      autoSaveHistory: true
     };
     // URLs where script injection is not allowed
     this.restrictedUrlPatterns = [
@@ -30,6 +62,19 @@ class BackgroundController {
   isRestrictedUrl(url) {
     if (!url) return true;
     return this.restrictedUrlPatterns.some(pattern => pattern.test(url));
+  }
+
+  async checkTabRestriction(tabId) {
+    const tab = await chrome.tabs.get(tabId);
+    if (this.isRestrictedUrl(tab.url)) {
+      this.sendToPopup({
+        type: 'RESTRICTED_PAGE',
+        url: tab.url,
+        message: 'This is a special browser page. Head over to any website and we\'ll be ready to grab it for you!'
+      });
+      return null;
+    }
+    return tab;
   }
 
   async getSettings() {
@@ -88,45 +133,97 @@ class BackgroundController {
   }
 
   async handleMessage(message, sender, sendResponse) {
+    // Security: Validate message type
+    const validTypes = [
+      'CAPTURE_VISIBLE', 'CAPTURE_FULL_PAGE', 'CAPTURE_REGION',
+      'REGION_SELECTED', 'OPEN_EDITOR', 'SAVE_SCREENSHOT',
+      'SAVE_TO_HISTORY', 'GET_HISTORY', 'DELETE_FROM_HISTORY'
+    ];
+
+    if (!SecurityUtils.isValidMessageType(message.type, validTypes)) {
+      console.warn('Invalid message type:', message.type);
+      return;
+    }
+
+    // Helper to validate optional tabId
+    const validateTabId = (tabId) => {
+      if (tabId && !SecurityUtils.isPositiveInt(tabId)) {
+        throw new Error('Invalid tab ID');
+      }
+    };
+
     try {
       switch (message.type) {
         case 'CAPTURE_VISIBLE':
+          validateTabId(message.tabId);
           await this.captureVisible(message.tabId);
           break;
+
         case 'CAPTURE_FULL_PAGE':
+          validateTabId(message.tabId);
           await this.captureFullPage(message.tabId);
           break;
+
         case 'CAPTURE_REGION':
+          validateTabId(message.tabId);
           await this.startRegionCapture(message.tabId);
           break;
+
         case 'REGION_SELECTED':
           // Get tabId from sender (content script) if not provided
           const regionTabId = message.tabId || sender.tab?.id;
-          if (!regionTabId) {
-            throw new Error('No tab ID available for region capture');
+          if (!regionTabId || !SecurityUtils.isPositiveInt(regionTabId)) {
+            throw new Error('No valid tab ID available for region capture');
+          }
+          if (!SecurityUtils.isValidBounds(message.bounds)) {
+            throw new Error('Invalid region bounds');
           }
           await this.captureRegion(regionTabId, message.bounds);
           break;
+
         case 'OPEN_EDITOR':
+          if (!SecurityUtils.isValidDataUrl(message.imageData)) {
+            throw new Error('Invalid image data');
+          }
           await this.openEditor(message.imageData, message.metadata);
           break;
+
         case 'SAVE_SCREENSHOT':
+          if (!SecurityUtils.isValidDataUrl(message.imageData)) {
+            throw new Error('Invalid image data');
+          }
           await this.saveScreenshot(message.imageData, message.format, message.filename);
           break;
+
         case 'SAVE_TO_HISTORY':
+          if (!SecurityUtils.isValidDataUrl(message.imageData)) {
+            throw new Error('Invalid image data');
+          }
           await this.saveToHistory(message.imageData, message.metadata);
           sendResponse({ success: true });
           break;
+
         case 'GET_HISTORY':
-          const history = await this.storageManager.getHistory(message.limit, message.offset);
+          const limit = message.limit;
+          const offset = message.offset;
+          // Validate limit and offset if provided
+          if (limit !== undefined && (!Number.isInteger(limit) || limit < 0 || limit > 1000)) {
+            throw new Error('Invalid limit');
+          }
+          if (offset !== undefined && (!Number.isInteger(offset) || offset < 0)) {
+            throw new Error('Invalid offset');
+          }
+          const history = await this.storageManager.getHistory(limit, offset);
           sendResponse({ history });
           break;
+
         case 'DELETE_FROM_HISTORY':
+          if (!SecurityUtils.isPositiveInt(message.id)) {
+            throw new Error('Invalid history ID');
+          }
           await this.storageManager.deleteFromHistory(message.id);
           sendResponse({ success: true });
           break;
-        default:
-          console.warn('Unknown message type:', message.type);
       }
     } catch (error) {
       console.error('Error handling message:', error);
@@ -138,30 +235,28 @@ class BackgroundController {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab) return;
 
-    switch (command) {
-      case 'capture-full-page':
-        await this.captureFullPage(tab.id);
-        break;
-      case 'capture-visible':
-        await this.captureVisible(tab.id);
-        break;
-      case 'capture-region':
-        await this.startRegionCapture(tab.id);
-        break;
-    }
+    const commandHandlers = {
+      'capture-full-page': () => this.captureFullPage(tab.id),
+      'capture-visible': () => this.captureVisible(tab.id),
+      'capture-region': () => this.startRegionCapture(tab.id)
+    };
+
+    const handler = commandHandlers[command];
+    if (handler) await handler();
   }
 
   async captureVisible(tabId) {
     try {
-      // Check if page is restricted
-      const tab = await chrome.tabs.get(tabId);
-      if (this.isRestrictedUrl(tab.url)) {
-        this.sendToPopup({
-          type: 'RESTRICTED_PAGE',
-          url: tab.url,
-          message: 'This is a special browser page. Head over to any website and we\'ll be ready to grab it for you!'
-        });
-        return;
+      const tab = await this.checkTabRestriction(tabId);
+      if (!tab) return;
+
+      // Load user settings for capture delay
+      const settings = await this.getSettings();
+
+      // Apply capture delay if set (gives user time to prepare screen)
+      if (settings.captureDelay > 0) {
+        this.sendToPopup({ type: 'CAPTURE_PROGRESS', progress: 10, status: `Starting in ${settings.captureDelay / 1000}s...` });
+        await this.delay(settings.captureDelay);
       }
 
       this.sendToPopup({ type: 'CAPTURE_PROGRESS', progress: 50, status: 'Capturing...' });
@@ -174,6 +269,12 @@ class BackgroundController {
         timestamp: Date.now()
       };
 
+      // Auto-save to history if enabled
+      if (settings.autoSaveHistory) {
+        const thumbnail = await this.createThumbnail(dataUrl);
+        await this.storageManager.saveToHistory(dataUrl, metadata, thumbnail);
+      }
+
       this.sendToPopup({ type: 'CAPTURE_COMPLETE', imageData: dataUrl });
       await this.openEditor(dataUrl, metadata);
     } catch (error) {
@@ -183,19 +284,17 @@ class BackgroundController {
 
   async captureFullPage(tabId) {
     try {
-      // Check if page is restricted
-      const tab = await chrome.tabs.get(tabId);
-      if (this.isRestrictedUrl(tab.url)) {
-        this.sendToPopup({
-          type: 'RESTRICTED_PAGE',
-          url: tab.url,
-          message: 'This is a special browser page. Head over to any website and we\'ll be ready to grab it for you!'
-        });
-        return;
-      }
+      const tab = await this.checkTabRestriction(tabId);
+      if (!tab) return;
 
       // Load user settings
       const settings = await this.getSettings();
+
+      // Apply capture delay if set (gives user time to prepare screen)
+      if (settings.captureDelay > 0) {
+        this.sendToPopup({ type: 'CAPTURE_PROGRESS', progress: 5, status: `Starting in ${settings.captureDelay / 1000}s...` });
+        await this.delay(settings.captureDelay);
+      }
 
       // Inject content script to get page dimensions
       const [{ result: dimensions }] = await chrome.scripting.executeScript({
@@ -229,7 +328,7 @@ class BackgroundController {
         target: { tabId },
         func: () => {
           const style = document.createElement('style');
-          style.id = 'pagegrab-hide-fixed';
+          style.id = 'pagegrabb-hide-fixed';
           style.textContent = `
             *, html, body {
               scroll-behavior: auto !important;
@@ -254,18 +353,12 @@ class BackgroundController {
           `;
           document.head.appendChild(style);
 
-          // Helper function to scroll - handles both window and element scrolling
-          window.__pageGrabScroll = (x, y) => {
-            // Try all scroll methods to ensure it works
-            window.scrollTo(x, y);
-            document.documentElement.scrollTop = y;
-            document.documentElement.scrollLeft = x;
-            document.body.scrollTop = y;
-            document.body.scrollLeft = x;
-          };
-
           // Scroll to top-left
-          window.__pageGrabScroll(0, 0);
+          window.scrollTo(0, 0);
+          document.documentElement.scrollTop = 0;
+          document.documentElement.scrollLeft = 0;
+          document.body.scrollTop = 0;
+          document.body.scrollLeft = 0;
         }
       });
 
@@ -285,7 +378,11 @@ class BackgroundController {
           await chrome.scripting.executeScript({
             target: { tabId },
             func: (x, y) => {
-              window.__pageGrabScroll(x, y);
+              window.scrollTo(x, y);
+              document.documentElement.scrollTop = y;
+              document.documentElement.scrollLeft = x;
+              document.body.scrollTop = y;
+              document.body.scrollLeft = x;
             },
             args: [scrollX, scrollY]
           });
@@ -329,7 +426,7 @@ class BackgroundController {
         target: { tabId },
         func: (x, y) => {
           window.scrollTo(x, y);
-          const style = document.getElementById('pagegrab-hide-fixed');
+          const style = document.getElementById('pagegrabb-hide-fixed');
           if (style) style.remove();
         },
         args: [originalScrollX, originalScrollY]
@@ -352,6 +449,12 @@ class BackgroundController {
         timestamp: Date.now(),
         dimensions: { width: scrollWidth, height: scrollHeight }
       };
+
+      // Auto-save to history if enabled
+      if (settings.autoSaveHistory) {
+        const thumbnail = await this.createThumbnail(stitchedImage);
+        await this.storageManager.saveToHistory(stitchedImage, metadata, thumbnail);
+      }
 
       this.sendToPopup({ type: 'CAPTURE_COMPLETE', imageData: stitchedImage });
       await this.openEditor(stitchedImage, metadata);
@@ -384,16 +487,8 @@ class BackgroundController {
   }
 
   async startRegionCapture(tabId) {
-    // Check if page is restricted
-    const tab = await chrome.tabs.get(tabId);
-    if (this.isRestrictedUrl(tab.url)) {
-      this.sendToPopup({
-        type: 'RESTRICTED_PAGE',
-        url: tab.url,
-        message: 'This is a special browser page. Head over to any website and we\'ll be ready to grab it for you!'
-      });
-      return;
-    }
+    const tab = await this.checkTabRestriction(tabId);
+    if (!tab) return;
 
     // Inject the selector script
     await chrome.scripting.executeScript({
@@ -409,6 +504,9 @@ class BackgroundController {
 
   async captureRegion(tabId, bounds) {
     try {
+      // Load user settings
+      const settings = await this.getSettings();
+
       // Capture visible area first
       const dataUrl = await chrome.tabs.captureVisibleTab(null, { format: 'png' });
 
@@ -423,6 +521,12 @@ class BackgroundController {
         timestamp: Date.now(),
         bounds
       };
+
+      // Auto-save to history if enabled
+      if (settings.autoSaveHistory) {
+        const thumbnail = await this.createThumbnail(croppedImage);
+        await this.storageManager.saveToHistory(croppedImage, metadata, thumbnail);
+      }
 
       await this.openEditor(croppedImage, metadata);
     } catch (error) {
@@ -450,6 +554,24 @@ class BackgroundController {
     return result.imageData;
   }
 
+  async createThumbnail(dataUrl, maxSize = 200) {
+    // Setup offscreen document using official Chrome pattern
+    await this.setupOffscreenDocument();
+
+    const result = await chrome.runtime.sendMessage({
+      type: 'CREATE_THUMBNAIL',
+      target: 'offscreen',
+      imageData: dataUrl,
+      maxSize
+    });
+
+    if (!result || !result.imageData) {
+      throw new Error(result?.error || 'Failed to create thumbnail');
+    }
+
+    return result.imageData;
+  }
+
   async openEditor(imageData, metadata = {}) {
     // Store image data temporarily
     await chrome.storage.local.set({
@@ -466,7 +588,7 @@ class BackgroundController {
     const blob = await this.exportManager.dataUrlToBlob(imageData, format);
     const url = URL.createObjectURL(blob);
 
-    const defaultFilename = filename || `pagegrab-${Date.now()}.${format}`;
+    const defaultFilename = filename || `pagegrabb-${Date.now()}.${format}`;
 
     await chrome.downloads.download({
       url,
@@ -479,7 +601,8 @@ class BackgroundController {
   }
 
   async saveToHistory(imageData, metadata) {
-    await this.storageManager.saveToHistory(imageData, metadata);
+    const thumbnail = await this.createThumbnail(imageData);
+    await this.storageManager.saveToHistory(imageData, metadata, thumbnail);
   }
 
   sendToPopup(message) {

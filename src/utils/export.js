@@ -1,4 +1,4 @@
-// PageGrab Export Manager - Handles PNG, JPEG, PDF exports
+// PageGrabb Export Manager - Handles PNG, JPEG, PDF exports
 
 export class ExportManager {
   constructor() {
@@ -50,7 +50,7 @@ export class ExportManager {
   }
 
   async exportAsPdf(imageData, options = {}) {
-    const { title = 'Screenshot', orientation = 'auto' } = options;
+    const { orientation = 'auto' } = options;
 
     // Load jsPDF if not already loaded
     if (!this.jsPdfLoaded) {
@@ -76,8 +76,8 @@ export class ExportManager {
         const availableWidth = pageWidth - (margin * 2);
         const availableHeight = pageHeight - (margin * 2);
 
-        let pdfWidth = availableWidth;
-        let pdfHeight = (imgHeight * availableWidth) / imgWidth;
+        const pdfWidth = availableWidth;
+        const pdfHeight = (imgHeight * availableWidth) / imgWidth;
 
         // Check if image fits in single page
         const requiresMultiPage = pdfHeight > availableHeight;

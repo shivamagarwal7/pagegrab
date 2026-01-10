@@ -103,9 +103,9 @@ describe('ExportManager', () => {
     });
 
     test('should respect custom prefix', () => {
-      const filename = exportManager.generateFilename('pagegrab', 'jpeg');
+      const filename = exportManager.generateFilename('pagegrabb', 'jpeg');
 
-      expect(filename).toContain('pagegrab');
+      expect(filename).toContain('pagegrabb');
       expect(filename).toEndWith('.jpeg');
     });
   });

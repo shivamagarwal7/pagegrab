@@ -15,48 +15,48 @@ describe('Region Selector', () => {
     test('should prevent multiple injections', () => {
       // Create existing overlay
       const existingOverlay = document.createElement('div');
-      existingOverlay.id = 'pagegrab-selector-overlay';
+      existingOverlay.id = 'pagegrabb-selector-overlay';
       document.body.appendChild(existingOverlay);
 
       // Check if overlay exists
-      const overlayExists = document.getElementById('pagegrab-selector-overlay') !== null;
+      const overlayExists = document.getElementById('pagegrabb-selector-overlay') !== null;
 
       expect(overlayExists).toBe(true);
     });
 
     test('should create overlay container with correct ID', () => {
       const overlay = document.createElement('div');
-      overlay.id = 'pagegrab-selector-overlay';
-      overlay.className = 'pagegrab-overlay';
+      overlay.id = 'pagegrabb-selector-overlay';
+      overlay.className = 'pagegrabb-overlay';
 
-      expect(overlay.id).toBe('pagegrab-selector-overlay');
-      expect(overlay.className).toBe('pagegrab-overlay');
+      expect(overlay.id).toBe('pagegrabb-selector-overlay');
+      expect(overlay.className).toBe('pagegrabb-overlay');
     });
 
     test('should create selection box element', () => {
       const selectionBox = document.createElement('div');
-      selectionBox.className = 'pagegrab-selection';
+      selectionBox.className = 'pagegrabb-selection';
 
-      expect(selectionBox.className).toBe('pagegrab-selection');
+      expect(selectionBox.className).toBe('pagegrabb-selection');
     });
 
     test('should create tooltip element', () => {
       const tooltip = document.createElement('div');
-      tooltip.className = 'pagegrab-tooltip';
+      tooltip.className = 'pagegrabb-tooltip';
 
-      expect(tooltip.className).toBe('pagegrab-tooltip');
+      expect(tooltip.className).toBe('pagegrabb-tooltip');
     });
 
     test('should create instruction banner', () => {
       const banner = document.createElement('div');
-      banner.className = 'pagegrab-banner';
+      banner.className = 'pagegrabb-banner';
       banner.innerHTML = `
         <span>Click and drag to select a region</span>
-        <span class="pagegrab-banner-hint">Press ESC to cancel</span>
+        <span class="pagegrabb-banner-hint">Press ESC to cancel</span>
       `;
 
-      expect(banner.className).toBe('pagegrab-banner');
-      expect(banner.querySelector('.pagegrab-banner-hint')).toBeTruthy();
+      expect(banner.className).toBe('pagegrabb-banner');
+      expect(banner.querySelector('.pagegrabb-banner-hint')).toBeTruthy();
     });
   });
 
@@ -331,13 +331,13 @@ describe('Region Selector', () => {
   describe('Cleanup', () => {
     test('should remove overlay from DOM', () => {
       const overlay = document.createElement('div');
-      overlay.id = 'pagegrab-selector-overlay';
+      overlay.id = 'pagegrabb-selector-overlay';
       document.body.appendChild(overlay);
 
       // Cleanup
       overlay.remove();
 
-      expect(document.getElementById('pagegrab-selector-overlay')).toBeNull();
+      expect(document.getElementById('pagegrabb-selector-overlay')).toBeNull();
     });
 
     test('should remove event listeners', () => {

@@ -1,4 +1,4 @@
-# PageGrab Chrome Extension Makefile
+# PageGrabb Chrome Extension Makefile
 # ===================================
 
 .PHONY: all install build build-prod build-watch test test-watch test-coverage lint clean package help
@@ -92,7 +92,7 @@ validate-manifest:
 
 # Show help
 help:
-	@echo "PageGrab Makefile Commands"
+	@echo "PageGrabb Makefile Commands"
 	@echo "=========================="
 	@echo ""
 	@echo "  make install        - Install npm dependencies"
