@@ -232,9 +232,11 @@ describe('CloudManager', () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({
-          email: 'test@example.com',
-          name: 'Test User',
-          picture: 'https://example.com/avatar.jpg'
+          user: {
+            emailAddress: 'test@example.com',
+            displayName: 'Test User',
+            photoLink: 'https://example.com/avatar.jpg'
+          }
         })
       });
     });
@@ -243,7 +245,7 @@ describe('CloudManager', () => {
       const userInfo = await cloudManager.getUserInfo();
 
       expect(fetch).toHaveBeenCalledWith(
-        expect.stringContaining('oauth2/v2/userinfo'),
+        expect.stringContaining('about'),
         expect.objectContaining({
           headers: { 'Authorization': 'Bearer mock-token' }
         })
