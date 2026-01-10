@@ -13,7 +13,23 @@ class BackgroundController {
       captureDelay: 0,
       hideFixed: true
     };
+    // URLs where script injection is not allowed
+    this.restrictedUrlPatterns = [
+      /^chrome:\/\//,
+      /^chrome-extension:\/\//,
+      /^https:\/\/chrome\.google\.com\/webstore/,
+      /^https:\/\/chromewebstore\.google\.com/,
+      /^edge:\/\//,
+      /^about:/,
+      /^view-source:/,
+      /^file:\/\//  // File URLs may also have restrictions
+    ];
     this.init();
+  }
+
+  isRestrictedUrl(url) {
+    if (!url) return true;
+    return this.restrictedUrlPatterns.some(pattern => pattern.test(url));
   }
 
   async getSettings() {
@@ -137,11 +153,20 @@ class BackgroundController {
 
   async captureVisible(tabId) {
     try {
+      // Check if page is restricted
+      const tab = await chrome.tabs.get(tabId);
+      if (this.isRestrictedUrl(tab.url)) {
+        this.sendToPopup({
+          type: 'RESTRICTED_PAGE',
+          url: tab.url,
+          message: 'This is a special browser page. Head over to any website and we\'ll be ready to grab it for you!'
+        });
+        return;
+      }
+
       this.sendToPopup({ type: 'CAPTURE_PROGRESS', progress: 50, status: 'Capturing...' });
 
       const dataUrl = await chrome.tabs.captureVisibleTab(null, { format: 'png' });
-
-      const tab = await chrome.tabs.get(tabId);
       const metadata = {
         url: tab.url,
         title: tab.title,
@@ -158,6 +183,17 @@ class BackgroundController {
 
   async captureFullPage(tabId) {
     try {
+      // Check if page is restricted
+      const tab = await chrome.tabs.get(tabId);
+      if (this.isRestrictedUrl(tab.url)) {
+        this.sendToPopup({
+          type: 'RESTRICTED_PAGE',
+          url: tab.url,
+          message: 'This is a special browser page. Head over to any website and we\'ll be ready to grab it for you!'
+        });
+        return;
+      }
+
       // Load user settings
       const settings = await this.getSettings();
 
@@ -308,7 +344,7 @@ class BackgroundController {
         scrollHeight * devicePixelRatio
       );
 
-      const tab = await chrome.tabs.get(tabId);
+      // Tab was already fetched at the start for restriction check
       const metadata = {
         url: tab.url,
         title: tab.title,
@@ -348,6 +384,17 @@ class BackgroundController {
   }
 
   async startRegionCapture(tabId) {
+    // Check if page is restricted
+    const tab = await chrome.tabs.get(tabId);
+    if (this.isRestrictedUrl(tab.url)) {
+      this.sendToPopup({
+        type: 'RESTRICTED_PAGE',
+        url: tab.url,
+        message: 'This is a special browser page. Head over to any website and we\'ll be ready to grab it for you!'
+      });
+      return;
+    }
+
     // Inject the selector script
     await chrome.scripting.executeScript({
       target: { tabId },

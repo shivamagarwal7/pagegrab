@@ -10,8 +10,28 @@ class PopupController {
     this.statusBar = document.getElementById('status-bar');
     this.statusText = document.getElementById('status-text');
     this.progressFill = document.getElementById('progress-fill');
+    this.restrictedNotice = document.getElementById('restricted-notice');
+    this.restrictedMessage = document.getElementById('restricted-message');
+    this.tryExampleLink = document.getElementById('try-example-link');
+    this.popupMain = document.querySelector('.popup-main');
+
+    // URLs where script injection is not allowed
+    this.restrictedUrlPatterns = [
+      /^chrome:\/\//,
+      /^chrome-extension:\/\//,
+      /^https:\/\/chrome\.google\.com\/webstore/,
+      /^https:\/\/chromewebstore\.google\.com/,
+      /^edge:\/\//,
+      /^about:/,
+      /^view-source:/
+    ];
 
     this.init();
+  }
+
+  isRestrictedUrl(url) {
+    if (!url) return true;
+    return this.restrictedUrlPatterns.some(pattern => pattern.test(url));
   }
 
   init() {
@@ -20,6 +40,10 @@ class PopupController {
     this.captureRegionBtn.addEventListener('click', () => this.captureRegion());
     this.historyBtn.addEventListener('click', () => this.openHistory());
     this.settingsBtn.addEventListener('click', () => this.openSettings());
+    this.tryExampleLink.addEventListener('click', (e) => this.openExamplePage(e));
+
+    // Check if current tab is restricted on popup open
+    this.checkCurrentTab();
 
     // Listen for progress updates from background
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -29,8 +53,28 @@ class PopupController {
         this.onCaptureComplete(message.imageData);
       } else if (message.type === 'CAPTURE_ERROR') {
         this.onCaptureError(message.error);
+      } else if (message.type === 'RESTRICTED_PAGE') {
+        this.showRestrictedNotice(message.message);
       }
     });
+  }
+
+  async checkCurrentTab() {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab && this.isRestrictedUrl(tab.url)) {
+        this.showRestrictedNotice("This is a special browser page. Head over to any website and we'll be ready to grab it for you!");
+      }
+    } catch (error) {
+      console.error('Error checking tab:', error);
+    }
+  }
+
+  showRestrictedNotice(message) {
+    this.setCapturing(false);
+    this.restrictedMessage.textContent = message;
+    this.restrictedNotice.style.display = 'flex';
+    this.popupMain.classList.add('restricted');
   }
 
   async captureFullPage() {
@@ -62,6 +106,13 @@ class PopupController {
   async captureRegion() {
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+      // Check if page is restricted before closing popup
+      if (this.isRestrictedUrl(tab.url)) {
+        this.showRestrictedNotice("This is a special browser page. Head over to any website and we'll be ready to grab it for you!");
+        return;
+      }
+
       // Close popup and inject selector
       chrome.runtime.sendMessage({
         type: 'CAPTURE_REGION',
@@ -80,6 +131,13 @@ class PopupController {
 
   openSettings() {
     chrome.tabs.create({ url: chrome.runtime.getURL('popup/settings.html') });
+    window.close();
+  }
+
+  openExamplePage(e) {
+    e.preventDefault();
+    // Open NASA's Astronomy Picture of the Day - updated daily with stunning space imagery
+    chrome.tabs.create({ url: 'https://apod.nasa.gov/apod/' });
     window.close();
   }
 
